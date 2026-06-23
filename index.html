@@ -1,0 +1,337 @@
+<html lang="ko"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📋 업무 현황 보드</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Apple SD Gothic Neo','Malgun Gothic',sans-serif; background:#111118; color:#e2e2f0; min-height:100vh; padding:32px 24px 80px; }
+.top-bar { display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+.top-bar h1 { font-size:22px; font-weight:700; letter-spacing:-.3px; }
+.total-count { font-size:12px; color:#55557a; }
+.btn-reset { padding:7px 14px; border-radius:10px; background:transparent; border:1px solid #32324a; color:#55557a; font-size:12px; cursor:pointer; font-family:inherit; }
+.btn-add { margin-left:auto; padding:7px 16px; border-radius:10px; background:#2196f322; border:1px solid #2196f355; color:#2196f3; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; }
+.btn-export { padding:7px 14px; border-radius:10px; background:#22c55e22; border:1px solid #22c55e55; color:#22c55e; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; }
+.export-toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%); background:#22c55e; color:#fff; font-size:13px; font-weight:600; padding:10px 22px; border-radius:20px; opacity:0; pointer-events:none; transition:opacity .3s; z-index:999; }
+.filter-bar { display:flex; align-items:center; gap:8px; margin-bottom:24px; flex-wrap:wrap; }
+.filter-label { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#55557a; margin-right:4px; }
+.filter-btn { padding:6px 12px; border-radius:20px; cursor:pointer; font-family:inherit; font-size:12px; font-weight:600; border:1px solid #32324a; background:transparent; color:#55557a; display:flex; align-items:center; gap:5px; }
+.board { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:14px; align-items:start; }
+.board-empty { grid-column:1/-1; text-align:center; padding:60px 0; color:#55557a; font-size:14px; }
+.col { background:#1c1c26; border:1px solid #32324a; border-radius:14px; overflow:hidden; }
+.col-head { display:flex; align-items:center; gap:9px; padding:13px 15px; border-bottom:1px solid #32324a; }
+.col-pip { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.col-title { font-size:11px; font-weight:700; letter-spacing:.7px; text-transform:uppercase; color:#9898b8; }
+.col-count { margin-left:auto; font-size:11px; color:#55557a; background:#2c2c3c; padding:2px 8px; border-radius:10px; }
+.col-body { padding:10px; display:flex; flex-direction:column; gap:8px; }
+.card { position:relative; background:#24242f; border:1px solid #32324a; border-radius:10px; padding:13px 14px 36px 15px; cursor:pointer; transition:transform .12s,box-shadow .12s,background .12s; border-left-width:3px; border-left-style:solid; }
+.card:hover { background:#2a2a38; transform:translateY(-2px); box-shadow:0 6px 24px rgba(0,0,0,.4); }
+.card.done { opacity:.55; }
+.card-top-row { display:flex; align-items:center; gap:6px; margin-bottom:7px; }
+.card-tag { display:inline-flex; align-items:center; font-size:10px; font-weight:600; letter-spacing:.3px; padding:2px 8px; border-radius:5px; }
+.cat-chip { display:inline-flex; align-items:center; gap:3px; font-size:10px; font-weight:600; padding:2px 7px; border-radius:5px; }
+.card-title { font-size:13px; font-weight:600; line-height:1.35; margin-bottom:5px; }
+.card-sub { font-size:11px; color:#9898b8; font-weight:400; }
+.card-status { font-size:12px; color:#9898b8; line-height:1.55; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.card-arrow { position:absolute; right:12px; bottom:10px; font-size:11px; color:#44446a; }
+.overlay { position:fixed; inset:0; background:rgba(0,0,0,.82); backdrop-filter:blur(6px); z-index:200; display:none; align-items:center; justify-content:center; padding:20px; }
+.overlay.open { display:flex; }
+.modal { background:#1c1c26; border:1px solid #3e3e58; border-radius:18px; width:100%; max-width:580px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; animation:slideUp .2s ease; }
+.modal.narrow { max-width:480px; }
+@keyframes slideUp { from{opacity:0;transform:translateY(16px) scale(.97)} to{opacity:1;transform:none} }
+.modal-head { padding:20px 24px 16px; border-bottom:1px solid #32324a; flex-shrink:0; }
+.modal-body { overflow-y:auto; padding:20px 24px; flex:1; display:flex; flex-direction:column; gap:20px; }
+.modal-foot { padding:14px 24px; border-top:1px solid #32324a; display:flex; gap:8px; justify-content:space-between; align-items:center; flex-shrink:0; }
+.modal-foot.end { justify-content:flex-end; }
+.tag-picker,.cat-picker { display:flex; gap:5px; flex-wrap:wrap; }
+.tag-btn { flex:1; min-width:70px; padding:7px 4px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:11px; font-weight:600; border:1px solid #32324a; background:#24242f; color:#9898b8; }
+.cat-btn { display:flex; align-items:center; gap:5px; padding:6px 12px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:12px; font-weight:600; border:1px solid #32324a; background:#24242f; color:#55557a; }
+.field-label { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#55557a; margin-bottom:5px; display:block; }
+input.field,textarea.field { width:100%; background:#24242f; border:1px solid #32324a; border-radius:8px; padding:9px 12px; color:#e2e2f0; font-size:13px; font-family:inherit; outline:none; }
+textarea.field { resize:vertical; min-height:70px; }
+input.field:focus,textarea.field:focus { border-color:#55557a; }
+.tl-section-label { font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:#55557a; margin-bottom:14px; display:block; }
+.tl-wrap { position:relative; padding-left:82px; }
+.tl-wrap::before { content:''; position:absolute; left:66px; top:6px; bottom:6px; width:1px; background:#32324a; }
+.tl-item { position:relative; margin-bottom:12px; }
+.tl-date { position:absolute; left:-82px; width:68px; text-align:right; font-size:11px; color:#55557a; padding-top:9px; line-height:1.2; }
+.tl-dot { position:absolute; left:-18px; top:11px; width:8px; height:8px; border-radius:50%; background:#3e3e58; border:2px solid #1c1c26; transform:translateX(-50%); }
+.tl-content { background:#24242f; border:1px solid #32324a; border-radius:9px; padding:9px 12px; font-size:13px; color:#9898b8; line-height:1.55; white-space:pre-line; }
+.tl-content.latest { color:#e2e2f0; }
+.tl-actions { display:flex; gap:6px; margin-top:6px; justify-content:flex-end; }
+.add-box { background:#24242f; border:1px solid #32324a; border-radius:10px; padding:14px; margin-top:16px; }
+.add-row { display:flex; gap:8px; margin-top:10px; }
+input.date-input { width:110px; background:#1c1c26; border:1px solid #32324a; border-radius:8px; padding:8px 10px; color:#e2e2f0; font-size:12px; font-family:inherit; outline:none; }
+.btn-primary { padding:8px 20px; border-radius:8px; border:none; color:#fff; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; }
+.btn-secondary { padding:8px 16px; border-radius:8px; background:#24242f; border:1px solid #32324a; color:#9898b8; font-size:13px; cursor:pointer; font-family:inherit; }
+.btn-danger { padding:8px 16px; border-radius:8px; background:#ef444411; border:1px solid #ef444433; color:#ef4444; font-size:13px; cursor:pointer; font-family:inherit; }
+.btn-small { font-size:11px; padding:3px 10px; border-radius:6px; border:1px solid #32324a; background:#2c2c3c; color:#9898b8; cursor:pointer; font-family:inherit; }
+.btn-small.danger { border-color:#ef444433; background:#ef444411; color:#ef4444; }
+.confirm-row { display:flex; gap:8px; align-items:center; }
+.confirm-row span { font-size:13px; color:#ef4444; }
+.foot-right { display:flex; gap:8px; }
+.field-group { display:flex; flex-direction:column; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>📋 업무 현황 보드</h1>
+  <span class="total-count" id="total-count">총 30건</span>
+  <button class="btn-reset" onclick="handleReset()">초기화</button>
+  <button class="btn-export" onclick="exportHTML()">💾 내보내기</button>
+  <button class="btn-add" onclick="openAddModal()">+ 새 업무</button>
+</div>
+<div class="export-toast" id="export-toast" style="opacity: 0;">✓ 저장 완료! 파일을 확인하세요</div>
+<div class="filter-bar">
+  <span class="filter-label">분류</span>
+  <button class="filter-btn" id="filter-all" onclick="setFilter(null)" style="border-color: rgb(226, 226, 240); background: rgba(226, 226, 240, 0.133); color: rgb(226, 226, 240);">전체</button>
+  <span id="cat-filters"><button class="filter-btn" onclick="setFilter('quarterly')" style="border-color:#32324a;background:transparent;color:#55557a">📅 분기</button><button class="filter-btn" onclick="setFilter('monthly')" style="border-color:#32324a;background:transparent;color:#55557a">🗓 매월</button><button class="filter-btn" onclick="setFilter('adhoc')" style="border-color:#32324a;background:transparent;color:#55557a">⚡ 수시</button><button class="filter-btn" onclick="setFilter('short')" style="border-color:#32324a;background:transparent;color:#55557a">🎯 단기</button><button class="filter-btn" onclick="setFilter('project')" style="border-color:#32324a;background:transparent;color:#55557a">🚀 프로젝트</button></span>
+</div>
+<div class="board" id="board"><div class="col"><div class="col-head"><div class="col-pip" style="background:#f05a28"></div><span class="col-title">긴급</span><span class="col-count">3</span></div><div class="col-body"><div class="card" style="border-left-color: rgb(240, 90, 40);"><div class="card-top-row"><span class="card-tag" style="color:#f05a28;background:#f05a2822">⚠ 긴급</span><span class="cat-chip" style="color:#ec4899;background:#ec489918">🚀 프로젝트</span></div><div class="card-title">해외사무소 법인카드</div><div class="card-status">이번주 내로 수령 방법 확정해야 함</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(240, 90, 40);"><div class="card-top-row"><span class="card-tag" style="color:#f05a28;background:#f05a2822">⚠ 긴급</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">방문증</div><div class="card-status">이번주 금요일 -&gt; PA 및 감사인 방문증 회수</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(240, 90, 40);"><div class="card-top-row"><span class="card-tag" style="color:#f05a28;background:#f05a2822">⚠ 긴급</span><span class="cat-chip" style="color:#ec4899;background:#ec489918">🚀 프로젝트</span></div><div class="card-title">해외점소 ERP<span class="card-sub"> · (1차 테스트 ~5/22 )</span></div><div class="card-status">* 법인카드 로직 제안</div><div class="card-arrow">편집 →</div></div></div></div><div class="col"><div class="col-head"><div class="col-pip" style="background:#2196f3"></div><span class="col-title">🔄 진행중</span><span class="col-count">2</span></div><div class="col-body"><div class="card" style="border-left-color: rgb(33, 150, 243);"><div class="card-top-row"><span class="card-tag" style="color:#2196f3;background:#2196f322">🔄 진행중</span><span class="cat-chip" style="color:#8b5cf6;background:#8b5cf618">🗓 매월</span></div><div class="card-title">제계정</div><div class="card-status">4월 제계정 정리 (내일)</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(33, 150, 243);"><div class="card-top-row"><span class="card-tag" style="color:#2196f3;background:#2196f322">🔄 진행중</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">공부</div><div class="card-status">각 팀 FCNA 순서대로 읽어보기</div><div class="card-arrow">편집 →</div></div></div></div><div class="col"><div class="col-head"><div class="col-pip" style="background:#22c55e"></div><span class="col-title">📌 확인</span><span class="col-count">4</span></div><div class="col-body"><div class="card" style="border-left-color: rgb(34, 197, 94);"><div class="card-top-row"><span class="card-tag" style="color:#22c55e;background:#22c55e22">📌 확인</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">외화평가손익 조정<span class="card-sub"> · 보험</span></div><div class="card-status">(리스 전표 및 사업비 마감 후)</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(34, 197, 94);"><div class="card-top-row"><span class="card-tag" style="color:#22c55e;background:#22c55e22">📌 확인</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">외화평가손익 조정<span class="card-sub"> · 운용자산</span></div><div class="card-status">(사업비 마감 / 환평가 해제 후)</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(34, 197, 94);"><div class="card-top-row"><span class="card-tag" style="color:#22c55e;background:#22c55e22">📌 확인</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">해외사업장순투자 업무</div><div class="card-status">물어볼까? 고민..</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(34, 197, 94);"><div class="card-top-row"><span class="card-tag" style="color:#22c55e;background:#22c55e22">📌 확인</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">인수인계 to 기연</div><div class="card-status">총무결산/ 미지급비용</div><div class="card-arrow">편집 →</div></div></div></div><div class="col"><div class="col-head"><div class="col-pip" style="background:#a855f7"></div><span class="col-title">대기</span><span class="col-count">3</span></div><div class="col-body"><div class="card" style="border-left-color: rgb(168, 85, 247);"><div class="card-top-row"><span class="card-tag" style="color:#a855f7;background:#a855f722">⏸ 대기</span><span class="cat-chip" style="color:#8b5cf6;background:#8b5cf618">🗓 매월</span></div><div class="card-title">해외사무소 경비마감<span class="card-sub"> · (~5/20)</span></div><div class="card-status">검증 후 전표 승인 완료</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(168, 85, 247);"><div class="card-top-row"><span class="card-tag" style="color:#a855f7;background:#a855f722">⏸ 대기</span><span class="cat-chip" style="color:#10b981;background:#10b98118">🎯 단기</span></div><div class="card-title">WIS 모니터링<span class="card-sub"> · (이번주까지)</span></div><div class="card-status">10~12월 점검 후 보고 완료</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(168, 85, 247);"><div class="card-top-row"><span class="card-tag" style="color:#a855f7;background:#a855f722">⏸ 대기</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">인수인계 to 지환</div><div class="card-status">제계정</div><div class="card-arrow">편집 →</div></div></div></div><div class="col"><div class="col-head"><div class="col-pip" style="background:#64748b"></div><span class="col-title">완료</span><span class="col-count">14</span></div><div class="col-body"><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">미지급비용<span class="card-sub"> · 전산비, 광고선전비 등</span></div><div class="card-status">정보기술팀, 기획실 전표 완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">환평가</div><div class="card-status">완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#8b5cf6;background:#8b5cf618">🗓 매월</span></div><div class="card-title">원천세</div><div class="card-status">5월분 관련 미지급원천세 메일 보내기</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">리스회계</div><div class="card-status">감사 문의 대응</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">총무결산</div><div class="card-status">대출채권 및 미수수익 대손준비금 전표 완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">미수금 대손준비금</div><div class="card-status">지환씨가 내일 침</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">연차수당</div><div class="card-status">인수인계 완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#0ea5e9;background:#0ea5e918">📅 분기</span></div><div class="card-title">회원권</div><div class="card-status">인수인계 완료 (심민석 / 신지환)</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">인수인계</div><div class="card-status">심민석 이사님 회원권 손상차손 인수인계 ?</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#10b981;background:#10b98118">🎯 단기</span></div><div class="card-title">지급조서 작성</div><div class="card-status">기타·사업소득 신고 완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#10b981;background:#10b98118">🎯 단기</span></div><div class="card-title">감사 TOD<span class="card-sub"> · Test of Detail</span></div><div class="card-status">제출 완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#10b981;background:#10b98118">🎯 단기</span></div><div class="card-title">연말정산</div><div class="card-status">수료증 제출 완료</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">법인카드 가지급금</div><div class="card-status">인수인계 파일 수정</div><div class="card-arrow">편집 →</div></div><div class="card done" style="border-left-color: rgb(100, 116, 139);"><div class="card-top-row"><span class="card-tag" style="color:#64748b;background:#64748b22">✓ 완료</span><span class="cat-chip" style="color:#10b981;background:#10b98118">🎯 단기</span></div><div class="card-title">분기 보고서 검토<span class="card-sub"> · 1분기</span></div><div class="card-status">별도 완료 / 연결 검토 후 오전까지 선주과장님께 보고</div><div class="card-arrow">편집 →</div></div></div></div><div class="col"><div class="col-head"><div class="col-pip" style="background:#475569"></div><span class="col-title">📝 기타</span><span class="col-count">4</span></div><div class="col-body"><div class="card" style="border-left-color: rgb(71, 85, 105);"><div class="card-top-row"><span class="card-tag" style="color:#475569;background:#47556922">📝 기타</span><span class="cat-chip" style="color:#10b981;background:#10b98118">🎯 단기</span></div><div class="card-title">성과정리</div><div class="card-status">맡았던 업무 모두 나열 → 성과 정리</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(71, 85, 105);"><div class="card-top-row"><span class="card-tag" style="color:#475569;background:#47556922">📝 기타</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">부서 물품 주문</div><div class="card-status">문서수발실 다녀와야 함..</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(71, 85, 105);"><div class="card-top-row"><span class="card-tag" style="color:#475569;background:#47556922">📝 기타</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">퀵</div><div class="card-status">한울회계법 결산 업무 지원(대행) 용역 계약 / 2025회기 영문감사보고서 작성 용역 계약 → 완료</div><div class="card-arrow">편집 →</div></div><div class="card" style="border-left-color: rgb(71, 85, 105);"><div class="card-top-row"><span class="card-tag" style="color:#475569;background:#47556922">📝 기타</span><span class="cat-chip" style="color:#f59e0b;background:#f59e0b18">⚡ 수시</span></div><div class="card-title">★ 이력서 작성</div><div class="card-status">하나펀드서비스 (~5/31)</div><div class="card-arrow">편집 →</div></div></div></div></div>
+
+<!-- 편집 모달 -->
+<div class="overlay" id="edit-overlay" onclick="overlayClick(event,'edit-overlay')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="tag-picker" id="edit-tag-picker"><button class="tag-btn" onclick="tagClick('edit','urgent')" style="border-color:#f05a28;background:#f05a2822;color:#f05a28">⚠ 긴급</button><button class="tag-btn" onclick="tagClick('edit','watch')" style="border-color:#32324a;background:#24242f;color:#9898b8">🔄 진행중</button><button class="tag-btn" onclick="tagClick('edit','progress')" style="border-color:#32324a;background:#24242f;color:#9898b8">📌 확인</button><button class="tag-btn" onclick="tagClick('edit','hold')" style="border-color:#32324a;background:#24242f;color:#9898b8">⏸ 대기</button><button class="tag-btn" onclick="tagClick('edit','done')" style="border-color:#32324a;background:#24242f;color:#9898b8">✓ 완료</button><button class="tag-btn" onclick="tagClick('edit','misc')" style="border-color:#32324a;background:#24242f;color:#9898b8">📝 기타</button></div>
+      <div style="height:12px"></div>
+      <input class="field" id="edit-title" style="font-size:17px;font-weight:700;letter-spacing:-.3px;margin-bottom:6px" placeholder="업무명">
+      <input class="field" id="edit-sub" style="font-size:12px;color:#9898b8" placeholder="서브타이틀 (선택)">
+    </div>
+    <div class="modal-body">
+      <div><label class="field-label">업무 분류</label><div class="cat-picker" id="edit-cat-picker"><button class="cat-btn" onclick="catClick('edit','quarterly')" style="border-color:#32324a;background:#24242f;color:#55557a">📅 분기</button><button class="cat-btn" onclick="catClick('edit','monthly')" style="border-color:#32324a;background:#24242f;color:#55557a">🗓 매월</button><button class="cat-btn" onclick="catClick('edit','adhoc')" style="border-color:#f59e0b;background:#f59e0b22;color:#f59e0b">⚡ 수시</button><button class="cat-btn" onclick="catClick('edit','short')" style="border-color:#32324a;background:#24242f;color:#55557a">🎯 단기</button><button class="cat-btn" onclick="catClick('edit','project')" style="border-color:#32324a;background:#24242f;color:#55557a">🚀 프로젝트</button></div></div>
+      <div>
+        <span class="tl-section-label" id="tl-label">업무 히스토리 · 4건</span>
+        <div class="tl-wrap" id="tl-wrap"><div class="tl-item"><div class="tl-date">26.04.20</div><div class="tl-dot" style=""></div><div class="tl-content" style="" id="tlc-0">감사인 및 한울회계법인 출입증 발급 (2026.04.27 ~ 2026.05.15)<div class="tl-actions"><button class="btn-small" onclick="startEditItem(0)">✏ 수정</button></div></div></div><div class="tl-item"><div class="tl-date">26.04.22</div><div class="tl-dot" style=""></div><div class="tl-content" style="" id="tlc-1">감사인 및 한울회계법인 출입증 발급 (2026.04.27 ~ 2026.05.15) + 이메일 정보<div class="tl-actions"><button class="btn-small" onclick="startEditItem(1)">✏ 수정</button></div></div></div><div class="tl-item"><div class="tl-date">26.04.27</div><div class="tl-dot" style=""></div><div class="tl-content" style="" id="tlc-2">노지성 회계사 추가 발급<div class="tl-actions"><button class="btn-small" onclick="startEditItem(2)">✏ 수정</button></div></div></div><div class="tl-item"><div class="tl-date">26.05.13</div><div class="tl-dot" style="background:#f05a28;border-color:#1c1c26"></div><div class="tl-content latest" style="border-color:#f05a2855" id="tlc-3">이번주 금요일 -&gt; PA 및 감사인 방문증 회수<div class="tl-actions"><button class="btn-small" onclick="startEditItem(3)">✏ 수정</button></div></div></div></div>
+        <div class="add-box">
+          <span class="tl-section-label">+ 새 기록 추가</span>
+          <div class="add-row">
+            <input class="date-input" id="new-date" placeholder="26.04.22">
+            <textarea class="field" id="new-text" style="min-height:40px;flex:1" placeholder="업데이트 내용 입력..."></textarea>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:8px">
+            <button class="btn-primary" id="btn-add-entry" onclick="addEntry()" style="background: rgb(240, 90, 40);">추가</button>
+          </div>
+        </div>
+      </div>
+      <div class="field-group"><label class="field-label">비고</label><textarea class="field" id="edit-bigo" placeholder="비고 내용..."></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <div id="del-area"><button class="btn-danger" onclick="startDelete()">업무 삭제</button></div>
+      <div class="foot-right">
+        <button class="btn-secondary" onclick="closeModal('edit-overlay')">취소</button>
+        <button class="btn-primary" id="btn-save" onclick="saveTask()" style="background: rgb(240, 90, 40);">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 추가 모달 -->
+<div class="overlay" id="add-overlay" onclick="overlayClick(event,'add-overlay')">
+  <div class="modal narrow">
+    <div class="modal-head">
+      <div style="font-size:16px;font-weight:700;margin-bottom:14px">+ 새 업무 추가</div>
+      <div class="tag-picker" id="add-tag-picker"><button class="tag-btn" onclick="tagClick('add','urgent')" style="border-color:#32324a;background:#24242f;color:#9898b8">⚠ 긴급</button><button class="tag-btn" onclick="tagClick('add','watch')" style="border-color:#32324a;background:#24242f;color:#9898b8">🔄 진행중</button><button class="tag-btn" onclick="tagClick('add','progress')" style="border-color:#22c55e;background:#22c55e22;color:#22c55e">📌 확인</button><button class="tag-btn" onclick="tagClick('add','hold')" style="border-color:#32324a;background:#24242f;color:#9898b8">⏸ 대기</button><button class="tag-btn" onclick="tagClick('add','done')" style="border-color:#32324a;background:#24242f;color:#9898b8">✓ 완료</button><button class="tag-btn" onclick="tagClick('add','misc')" style="border-color:#32324a;background:#24242f;color:#9898b8">📝 기타</button></div>
+    </div>
+    <div class="modal-body">
+      <div><label class="field-label">업무 분류</label><div class="cat-picker" id="add-cat-picker"><button class="cat-btn" onclick="catClick('add','quarterly')" style="border-color:#32324a;background:#24242f;color:#55557a">📅 분기</button><button class="cat-btn" onclick="catClick('add','monthly')" style="border-color:#32324a;background:#24242f;color:#55557a">🗓 매월</button><button class="cat-btn" onclick="catClick('add','adhoc')" style="border-color:#f59e0b;background:#f59e0b22;color:#f59e0b">⚡ 수시</button><button class="cat-btn" onclick="catClick('add','short')" style="border-color:#32324a;background:#24242f;color:#55557a">🎯 단기</button><button class="cat-btn" onclick="catClick('add','project')" style="border-color:#32324a;background:#24242f;color:#55557a">🚀 프로젝트</button></div></div>
+      <div class="field-group"><label class="field-label">업무명 *</label><input class="field" id="add-title" placeholder="업무명 입력"></div>
+      <div class="field-group"><label class="field-label">서브타이틀</label><input class="field" id="add-sub" placeholder="선택사항"></div>
+      <div class="field-group"><label class="field-label">현재 상태</label><textarea class="field" id="add-text" placeholder="첫 번째 기록 내용..."></textarea></div>
+      <div class="field-group"><label class="field-label">비고</label><textarea class="field" id="add-bigo" style="min-height:50px" placeholder="참고사항..."></textarea></div>
+    </div>
+    <div class="modal-foot end">
+      <button class="btn-secondary" onclick="closeModal('add-overlay')">취소</button>
+      <button class="btn-primary" id="btn-add-task" onclick="addTask()" style="background: rgb(34, 197, 94);">추가</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TAG_META={urgent:{label:"⚠ 긴급",color:"#f05a28"},watch:{label:"🔄 진행중",color:"#2196f3"},progress:{label:"📌 확인",color:"#22c55e"},hold:{label:"⏸ 대기",color:"#a855f7"},done:{label:"✓ 완료",color:"#64748b"},misc:{label:"📝 기타",color:"#475569"}};
+const COL_ORDER=["urgent","watch","progress","hold","done","misc"];
+const CAT_META={quarterly:{label:"분기",icon:"📅",color:"#0ea5e9"},monthly:{label:"매월",icon:"🗓",color:"#8b5cf6"},adhoc:{label:"수시",icon:"⚡",color:"#f59e0b"},short:{label:"단기",icon:"🎯",color:"#10b981"},project:{label:"프로젝트",icon:"🚀",color:"#ec4899"}};
+const CAT_ORDER=["quarterly","monthly","adhoc","short","project"];
+const STORAGE_KEY="업무보드_tasks_v2";
+function today(){const d=new Date();return`${String(d.getFullYear()).slice(2)}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;}
+function uid(){return"t"+Date.now()+Math.random().toString(36).slice(2,6);}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+
+// ── 최신 데이터 (26.04.23 기준 localStorage에서 추출)
+const INITIAL_TASKS=[{"id":"t1","tag":"done","cat":"quarterly","title":"미지급비용","sub":"전산비, 광고선전비 등","history":[{"date":"26.01.20","text":"전표 완료"},{"date":"26.04.09","text":"각 부서 파일 완전성 검토 필요"},{"date":"26.04.20","text":"각 부서 파일 완전성 검토 필요 / 정보기술팀 독촉 !"},{"date":"26.04.23","text":"정보기술팀 완전성 확인 후 전표 -> 제미나이 한 번만 더 확인\n운용기획팀 회신 완료"},{"date":"26.04.23","text":"정보기술팀, 기획실 전표 완료\n(49,750,000 원은 영원히 미지급비용 잡지 않는 것인가?)\n운용기획팀 (수수료, 전산비) 전표 같이 쳐줌."}],"bigo":"회신 보고, 완전성 확인 후 전표 / 1분기 선급비용 잡을 것 있긴 함.."},{"id":"t2","tag":"hold","cat":"monthly","title":"해외사무소 경비마감","sub":"(~5/20)","history":[{"date":"26.01.22","text":"보고타 — 선급비용 전표 완료"},{"date":"26.04.09","text":"뉴욕사무소 업로드 완료"},{"date":"26.04.10","text":"런던·동경사무소 검토 필요"},{"date":"26.04.20","text":"보고타사무소 검토 필요 추가"},{"date":"26.04.22","text":"보고타 문의 답변 / 런던·동경·보고타사무소 검토 필요 (계속 진행중)"},{"date":"26.04.23","text":"보고타사무소 검토 필요\n전자결재 문제없이 올라가는지 확인"},{"date":"26.05.11","text":"4월분 보고서 등록 요청"},{"date":"26.05.13","text":"금요일까지 제출 받아야 함"},{"date":"26.05.19","text":"보고타 재촉"},{"date":"26.05.22","text":"완료"},{"date":"26.06.04","text":"5월분 경비보고서 제출 요청"},{"date":"26.06.19","text":"검증 후 전표 승인 완료"}],"bigo":"(~17일) 수신 후 검토"},{"id":"t3","tag":"urgent","cat":"project","title":"해외사무소 법인카드","sub":"","history":[{"date":"26.04.02","text":"사무소별 카드 개수·목적·기명/무기명 여부·수령 스케줄 확인 → 보냄"},{"date":"26.04.22","text":"사무소별 카드 개수·목적·기명/무기명 여부·수령 스케줄 → 파트장님 보고"},{"date":"26.04.23","text":"v 법인카드 발급 방안 보고서 작성\nv 현지직원 급여 확인 후 보고\nv 해외사업관리팀에 법인카드 사용 관련 문의"},{"date":"26.05.06","text":"보고서 작성하여 보고 완료 -> 차장님 피드백 대기"},{"date":"26.06.04","text":"각 보직자 자료 요청"},{"date":"26.06.16","text":"발급 완료했고,\n사무소별 수령 방법 논의 (문의)"},{"date":"26.06.17","text":"이번주 내로 수령 방법 확정해야 함"}],"bigo":"17일쯤 재촉"},{"id":"t4","tag":"done","cat":"quarterly","title":"환평가","sub":"","history":[{"date":"26.01.27","text":"전표 완료 (보고타 당좌예금 — 선급비용 입금 전 잔액)"},{"date":"26.02.03","text":"전표 완료 (보고타 당좌예금 — 선급비용 입금 전 잔액으로 수정)"},{"date":"26.04.09","text":"사무소 경비보고서 검토 후 환평가 (대기중)"},{"date":"26.04.24","text":"사무소 경비보고서 검토 후 환평가 -> 문제 없으면 전표 승인"},{"date":"26.04.23","text":"v 보고타 경비보고서 전자결재 확인\nv 환평가 다시 하기\nv 환평가 전표처리 \nv 보고서 , 환평가, 해지 전표 모두 승인"},{"date":"26.04.24","text":"완료\n(주의사항: 환평가 해지 후 환평가 해야함;)"}],"bigo":"모든 사무소 경비 검토 후 26년 1분기 환평가\n★ 25년 4분기 해지시 주의 !"},{"id":"t5","tag":"watch","cat":"monthly","title":"제계정","sub":"","history":[{"date":"26.02.26","text":"1월 계정 정리 완료"},{"date":"26.03.25","text":"2월 마감 작성"},{"date":"26.04.10","text":"3월 마감(23~24일) 후 가수/가지급/선수/선지급 전표 / 감사 파일 작성 / 지환씨한테 미수금 잔액 등 토스"},{"date":"26.04.23","text":"v 잔액 정리\nv 가수/가지급/선수/선지급 전표\nv 지환씨한테 미수금 잔액 등 토스\nv 감사 파일 작성"},{"date":"26.04.24","text":"가수가지급 / 선수선지급 완료"},{"date":"26.05.06","text":"감사 파일 전송 완료"},{"date":"26.05.26","text":"4월 제계정 정리 (내일)"}],"bigo":"(사업비 마감 직후) 분기 제계정 정리 / 선급선수금 마감전표\n(결산 당일) 미수금 대손준비금 전표\n(IFRS4·17 마감 후) 감사용 파일 작성"},{"id":"t6","tag":"done","cat":"monthly","title":"원천세","sub":"","history":[{"date":"26.04.09","text":"3월분 신고 완료 / 전표 / 종업원분 납부 / 총무 메일 / 전자결재 / 간이지급명세서 제출"},{"date":"26.04.15","text":"[4월분 참고]\n① 임원 이연성과급(근로소득) — 4분 퇴직자 연말정산으로 처리\n② 퇴직소득 발생 (김성헌·한지한 부장님 26.3.31)\n③ 우리사주분 배당소득 과세분 발생 예정"},{"date":"26.04.27","text":"4월분 스케줄 관리"},{"date":"26.05.06","text":"4월분 작성 !\n\n① 임원 이연성과급(근로소득) — 4분 퇴직자 연말정산으로 처리\n② 퇴직소득 발생 (김성헌·한지한 부장님 26.3.31)\n③ 우리사주분 배당소득 과세분 발생 예정"},{"date":"26.05.11","text":"결재 완료 -> 종업원분 납부 -> 총무 메일 -> 전자결재 -> 간이지급명세서 제출"},{"date":"26.05.26","text":"5월분 관련 미지급원천세 메일 보내기"}],"bigo":"신고 후 업무처리전 작성 / 당좌출금·원자력 전표"},{"id":"t7","tag":"done","cat":"quarterly","title":"리스회계","sub":"","history":[{"date":"26.01.27","text":"전표 완료"},{"date":"26.02.03","text":"연결 주석 자료 작성 → 자회사 자료 수집 / 정산표와 자회사 금액 확인 후 감사 파일 제출"},{"date":"26.02.06","text":"감사 문의 대응"}],"bigo":"완전성 확인 후 전표 준비 → 지점 BSPL 받아서 별도주석 준비"},{"id":"t8","tag":"progress","cat":"quarterly","title":"외화평가손익 조정","sub":"보험","history":[{"date":"26.01.27","text":"전표 완료"},{"date":"26.04.09","text":"(리스 전표 및 사업비 마감 후)\n전표·TB·솔로몬 자료 뽑아서 정리 / 전 분기 해지 및 이번 분기 전표"}],"bigo":"전표·TB·솔로몬 자료 뽑아서 정리 / 전 분기 해지 및 이번 분기 전표"},{"id":"t9","tag":"progress","cat":"quarterly","title":"외화평가손익 조정","sub":"운용자산","history":[{"date":"26.01.27","text":"전표 완료"},{"date":"26.04.09","text":"(사업비 마감 / 환평가 해제 후)\n계정원장상 외화환산손익 / 전 분기 해지 및 이번 분기 전표"}],"bigo":"계정원장상 외화환산손익 / 전 분기 해지 및 이번 분기 전표"},{"id":"t10","tag":"done","cat":"quarterly","title":"총무결산","sub":"","history":[{"date":"26.01.16","text":"회신완료"},{"date":"26.01.20","text":"전표 완료"},{"date":"26.01.27","text":"대출채권 및 미수수익 대손준비금 전표 완료"}],"bigo":"회신 보고 전표치면 됨 (해지·인식)\n대출채권 및 미수수익 대손준비금 전표도 준비"},{"id":"t11","tag":"done","cat":"quarterly","title":"미수금 대손준비금","sub":"","history":[{"date":"26.01.27","text":"미수금 대손준비금 (제계정 정리 후) 전표 쳐야 함\n사업비 마감 직후 수정 및 전표 완료"},{"date":"26.04.23","text":"지환씨가 내일 침"}],"bigo":"미수금 대손준비금 (제계정 정리 후) 전표 쳐야 함"},{"id":"t12","tag":"done","cat":"quarterly","title":"연차수당","sub":"","history":[{"date":"26.01.14","text":"논의사항:\n- 신사옥추진단: 건설중인자산 처리, 미지급비용 추정치에서 뺌\n- 당해 퇴사자 제외\n- 해외점소 근무자 자격수당 제외"},{"date":"26.01.19","text":"전표 등록 완료 → 전자결재 올림"},{"date":"26.04.23","text":"인수인계 완료"}],"bigo":"구정아 대리에 연차수당 자료 보강 업데이트 요청\n(사업비 마감 전까지) 당회기 잔액 및 다음회기 추정치 계산 → 전표 준비"},{"id":"t13","tag":"done","cat":"quarterly","title":"회원권","sub":"","history":[{"date":"26.01.27","text":"전자결재 완료"},{"date":"26.01.28","text":"전자결재 완료 / 감사자료 완료"},{"date":"26.04.23","text":"인수인계 완료 (심민석 / 신지환)"}],"bigo":"(~16일) 자료 입력되면 손상검토 후 전자결재"},{"id":"t14","tag":"urgent","cat":"adhoc","title":"방문증","sub":"","history":[{"date":"26.04.20","text":"감사인 및 한울회계법인 출입증 발급 (2026.04.27 ~ 2026.05.15)"},{"date":"26.04.22","text":"감사인 및 한울회계법인 출입증 발급 (2026.04.27 ~ 2026.05.15) + 이메일 정보"},{"date":"26.04.27","text":"노지성 회계사 추가 발급"},{"date":"26.05.13","text":"이번주 금요일 -> PA 및 감사인 방문증 회수"}],"bigo":"한영→W-02 / 한울→M-08 / 삼정→M-05·M-03"},{"id":"t15","tag":"done","cat":"adhoc","title":"인수인계","sub":"","history":[{"date":"26.03.25","text":"대손준비금 적립·제계정 관리·리스회계·회원권 손상 검토"},{"date":"26.04.22","text":"심민석 이사님 회원권 손상차손 인수인계 ?"}],"bigo":"전표 칠 때 확인?"},{"id":"t16","tag":"urgent","cat":"project","title":"해외점소 ERP","sub":"(1차 테스트 ~5/22 )","history":[{"date":"26.01.27","text":"오후 3시 회의"},{"date":"26.02.06","text":"다인과장님 피드백 받아야함"},{"date":"26.02.10","text":"현 진행 상황: 감사팀 → 정보기술팀 초안 보냄"},{"date":"26.04.23","text":"1차 테스트 시작\n(내 계정 아직 접속 불가능)"},{"date":"26.05.11","text":"테스트하고 안내... ㅡ.,ㅡ"},{"date":"26.05.19","text":"각 사무소 피드백 대기"},{"date":"26.06.16","text":"법인카드 도입 시 추가 개발이 필요"},{"date":"26.06.17","text":"* 법인카드 로직 제안\n* 런던사무소 질의 답변\n* 피드백 및 오류 확인"}],"bigo":"예상 개발기한 3월말 → 4월초 테스트 → 안정화·사무소 교육 완료 후 실오픈"},{"id":"t17","tag":"misc","cat":"short","title":"성과정리","sub":"","history":[{"date":"26.02.26","text":"맡았던 업무 모두 나열 → 성과 정리"}],"bigo":"성과수치화"},{"id":"t18","tag":"done","cat":"short","title":"지급조서 작성","sub":"","history":[{"date":"26.02.23","text":"기타·사업소득 신고해야함 (말일 전까지)"},{"date":"26.02.26","text":"기타·사업소득 신고 완료"}],"bigo":""},{"id":"t19","tag":"done","cat":"short","title":"감사 TOD","sub":"Test of Detail","history":[{"date":"26.02.23","text":"CTCTM027"},{"date":"26.02.26","text":"제출 완료"}],"bigo":"Q:\\팀 문서\\5.결산회계팀\\★회계감사\\2025회기\\4분기\\TOD"},{"id":"t20","tag":"done","cat":"short","title":"연말정산","sub":"","history":[{"date":"26.01.09","text":"강의 들어야 함"},{"date":"26.01.20","text":"인강 켜놓기"},{"date":"26.02.26","text":"수료증 제출 완료"}],"bigo":""},{"id":"t21","tag":"done","cat":"adhoc","title":"법인카드 가지급금","sub":"","history":[{"date":"26.03.25","text":"인수인계 파일 수정"}],"bigo":""},{"id":"t22","tag":"misc","cat":"adhoc","title":"부서 물품 주문","sub":"","history":[{"date":"26.02.06","text":"콜라·계란·디퓨저·티슈 / 문서수발실"},{"date":"26.02.23","text":"강냉이 주문"},{"date":"26.03.12","text":"문서수발실 다녀와야 함.."}],"bigo":""},{"id":"t23","tag":"misc","cat":"adhoc","title":"퀵","sub":"","history":[{"date":"26.04.22","text":"한울회계법 결산 업무 지원(대행) 용역 계약 / 2025회기 영문감사보고서 작성 용역 계약 → 완료"}],"bigo":""},{"id":"t1778490836952jjve","tag":"done","cat":"short","title":"분기 보고서 검토","sub":"1분기","bigo":"","history":[{"date":"26.05.11","text":"별도 완료 / 연결 검토 후 오전까지 선주과장님께 보고"}]},{"id":"t1779088538719ltni","tag":"hold","cat":"short","title":"WIS 모니터링","sub":"(이번주까지)","bigo":"","history":[{"date":"26.05.18","text":"지출 / 경비 확인"},{"date":"26.06.15","text":"10월 / 12월 추가 확인 필요"},{"date":"26.06.16","text":"25.10 (나)\n25.12 (기연씨) -> 각각 점검하기 !"},{"date":"26.06.19","text":"10~12월 점검 후 보고 완료"}]},{"id":"t1779174469238dl81","tag":"misc","cat":"adhoc","title":"★ 이력서 작성","sub":"","bigo":"","history":[{"date":"26.05.19","text":"하나펀드서비스 (~5/31)"}]},{"id":"t1781510984650cqvz","tag":"progress","cat":"adhoc","title":"해외사업장순투자 업무","sub":"","bigo":"","history":[{"date":"26.06.15","text":"물어볼까? 고민.."}]},{"id":"t17815123778815178","tag":"hold","cat":"adhoc","title":"인수인계 to 지환","sub":"","bigo":"","history":[{"date":"26.06.15","text":"외화손익평가 (보험, 운용자산)\n총무결산 / 미지급비용\n제계정"},{"date":"26.06.16","text":"제계정"}]},{"id":"t1781512416087saow","tag":"progress","cat":"adhoc","title":"인수인계 to 기연","sub":"","bigo":"","history":[{"date":"26.06.15","text":"원천세\n해외사무소 마감"},{"date":"26.06.16","text":"총무결산/ 미지급비용\n제계정"},{"date":"26.06.19","text":"사무소 마감 FlOW\n전표 설명"},{"date":"26.06.22","text":"총무결산/ 미지급비용\n제계정"}]},{"id":"t17815124501659p4i","tag":"watch","cat":"adhoc","title":"공부","sub":"","bigo":"","history":[{"date":"26.06.15","text":"각 팀 FCNA 순서대로 읽어보기"}]}];
+
+let tasks=[],catFilter=null,editingId=null,editTag="watch",editCat="adhoc",editHistory=[],addModalTag="watch",addModalCat="adhoc";
+
+function loadTasks(){try{const r=localStorage.getItem(STORAGE_KEY);if(r)return JSON.parse(r);}catch{}return JSON.parse(JSON.stringify(INITIAL_TASKS));}
+function saveTasks(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(tasks));}catch{}}
+
+function renderFilterBar(){
+  const wrap=document.getElementById('cat-filters');
+  wrap.innerHTML=CAT_ORDER.map(c=>{const m=CAT_META[c];const active=catFilter===c;return`<button class="filter-btn" onclick="setFilter('${c}')" style="border-color:${active?m.color:'#32324a'};background:${active?m.color+'22':'transparent'};color:${active?m.color:'#55557a'}">${m.icon} ${m.label}</button>`;}).join('');
+  const ab=document.getElementById('filter-all');const allA=catFilter===null;
+  ab.style.borderColor=allA?'#e2e2f0':'#32324a';ab.style.background=allA?'#e2e2f022':'transparent';ab.style.color=allA?'#e2e2f0':'#55557a';
+}
+
+function setFilter(cat){catFilter=(catFilter===cat)?null:cat;renderFilterBar();renderBoard();}
+
+function renderBoard(){
+  const filtered=catFilter?tasks.filter(t=>t.cat===catFilter):tasks;
+  document.getElementById('total-count').textContent=`총 ${filtered.length}건`;
+  const board=document.getElementById('board');board.innerHTML='';
+  const cols=COL_ORDER.map(tag=>({tag,...TAG_META[tag],tasks:filtered.filter(t=>t.tag===tag)})).filter(c=>c.tasks.length>0);
+  if(!cols.length){board.innerHTML='<div class="board-empty">해당 분류의 업무가 없습니다.</div>';return;}
+  cols.forEach(col=>{
+    const colEl=document.createElement('div');colEl.className='col';
+    colEl.innerHTML=`<div class="col-head"><div class="col-pip" style="background:${col.color}"></div><span class="col-title">${col.label.replace(/^.\s/,'')}</span><span class="col-count">${col.tasks.length}</span></div><div class="col-body"></div>`;
+    board.appendChild(colEl);
+    const body=colEl.querySelector('.col-body');
+    col.tasks.forEach(task=>{
+      const latest=(task.history.at(-1)?.text||'—').split('\n')[0];
+      const catM=CAT_META[task.cat];
+      const catChip=catM?`<span class="cat-chip" style="color:${catM.color};background:${catM.color}18">${catM.icon} ${catM.label}</span>`:'';
+      const card=document.createElement('div');
+      card.className='card'+(task.tag==='done'?' done':'');
+      card.style.borderLeftColor=col.color;
+      card.innerHTML=`<div class="card-top-row"><span class="card-tag" style="color:${col.color};background:${col.color}22">${col.label}</span>${catChip}</div><div class="card-title">${esc(task.title)}${task.sub?`<span class="card-sub"> · ${esc(task.sub)}</span>`:''}</div><div class="card-status">${esc(latest)}</div><div class="card-arrow">편집 →</div>`;
+      card.addEventListener('click',()=>openEditModal(task.id));
+      body.appendChild(card);
+    });
+  });
+}
+
+function openEditModal(id){
+  const task=tasks.find(t=>t.id===id);if(!task)return;
+  editingId=id;editTag=task.tag;editCat=task.cat||'adhoc';editHistory=JSON.parse(JSON.stringify(task.history));
+  document.getElementById('edit-title').value=task.title;
+  document.getElementById('edit-sub').value=task.sub||'';
+  document.getElementById('edit-bigo').value=task.bigo||'';
+  document.getElementById('new-date').value=today();
+  document.getElementById('new-text').value='';
+  renderTagPicker('edit');renderCatPicker('edit');renderTimeline();updateEditColors();resetDelArea();
+  document.getElementById('edit-overlay').classList.add('open');
+}
+
+function updateEditColors(){
+  const c=TAG_META[editTag]?.color||'#2196f3';
+  document.getElementById('btn-save').style.background=c;
+  document.getElementById('btn-add-entry').style.background=c;
+}
+
+function renderTagPicker(mode){
+  const id=mode+'-tag-picker';const active=mode==='edit'?editTag:addModalTag;
+  document.getElementById(id).innerHTML=COL_ORDER.map(t=>{const m=TAG_META[t];const a=active===t;return`<button class="tag-btn" onclick="tagClick('${mode}','${t}')" style="border-color:${a?m.color:'#32324a'};background:${a?m.color+'22':'#24242f'};color:${a?m.color:'#9898b8'}">${m.label}</button>`;}).join('');
+}
+
+function renderCatPicker(mode){
+  const id=mode+'-cat-picker';const active=mode==='edit'?editCat:addModalCat;
+  document.getElementById(id).innerHTML=CAT_ORDER.map(c=>{const m=CAT_META[c];const a=active===c;return`<button class="cat-btn" onclick="catClick('${mode}','${c}')" style="border-color:${a?m.color:'#32324a'};background:${a?m.color+'22':'#24242f'};color:${a?m.color:'#55557a'}">${m.icon} ${m.label}</button>`;}).join('');
+}
+
+function tagClick(mode,tag){
+  if(mode==='edit'){editTag=tag;renderTagPicker('edit');renderTimeline();updateEditColors();}
+  else{addModalTag=tag;renderTagPicker('add');document.getElementById('btn-add-task').style.background=TAG_META[tag]?.color;}
+}
+function catClick(mode,cat){
+  if(mode==='edit'){editCat=cat;renderCatPicker('edit');}
+  else{addModalCat=cat;renderCatPicker('add');}
+}
+
+function renderTimeline(){
+  const color=TAG_META[editTag]?.color||'#2196f3';
+  document.getElementById('tl-label').textContent=`업무 히스토리 · ${editHistory.length}건`;
+  const wrap=document.getElementById('tl-wrap');
+  if(!editHistory.length){wrap.innerHTML='<p style="font-size:13px;color:#55557a;margin-bottom:12px">기록이 없습니다.</p>';return;}
+  wrap.innerHTML=editHistory.map((item,idx)=>{
+    const isLast=idx===editHistory.length-1;
+    return`<div class="tl-item"><div class="tl-date">${esc(item.date)}</div><div class="tl-dot" style="${isLast?`background:${color};border-color:#1c1c26`:''}"></div><div class="tl-content${isLast?' latest':''}" style="${isLast?`border-color:${color}55`:''}" id="tlc-${idx}">${esc(item.text).replace(/\n/g,'<br>')}<div class="tl-actions"><button class="btn-small" onclick="startEditItem(${idx})">✏ 수정</button></div></div></div>`;
+  }).join('');
+}
+
+function startEditItem(idx){
+  const color=TAG_META[editTag]?.color||'#2196f3';
+  const el=document.getElementById('tlc-'+idx);
+  el.innerHTML=`<textarea class="field" style="min-height:60px;margin-bottom:6px" id="ei-${idx}">${esc(editHistory[idx].text)}</textarea><div class="tl-actions"><button class="btn-small danger" onclick="deleteItem(${idx})">삭제</button><button class="btn-small" onclick="renderTimeline()">취소</button><button class="btn-small" style="border-color:${color}55;color:${color}" onclick="saveItem(${idx})">저장</button></div>`;
+  document.getElementById('ei-'+idx).focus();
+}
+function saveItem(idx){const v=document.getElementById('ei-'+idx).value.trim();if(v)editHistory[idx].text=v;renderTimeline();}
+function deleteItem(idx){editHistory.splice(idx,1);renderTimeline();}
+
+function addEntry(){
+  const date=document.getElementById('new-date').value.trim();
+  const text=document.getElementById('new-text').value.trim();
+  if(!text)return;
+  editHistory.push({date:date||today(),text});
+  document.getElementById('new-text').value='';
+  document.getElementById('new-date').value=today();
+  renderTimeline();
+}
+
+function saveTask(){
+  const title=document.getElementById('edit-title').value.trim();if(!title)return;
+  const idx=tasks.findIndex(t=>t.id===editingId);if(idx===-1)return;
+  tasks[idx]={...tasks[idx],title,sub:document.getElementById('edit-sub').value.trim(),tag:editTag,cat:editCat,bigo:document.getElementById('edit-bigo').value.trim(),history:editHistory};
+  saveTasks();renderBoard();closeModal('edit-overlay');
+}
+
+function resetDelArea(){document.getElementById('del-area').innerHTML=`<button class="btn-danger" onclick="startDelete()">업무 삭제</button>`;}
+function startDelete(){document.getElementById('del-area').innerHTML=`<div class="confirm-row"><span>정말 삭제할까요?</span><button class="btn-danger" onclick="confirmDelete()">삭제</button><button class="btn-secondary" onclick="resetDelArea()">취소</button></div>`;}
+function confirmDelete(){tasks=tasks.filter(t=>t.id!==editingId);saveTasks();renderBoard();closeModal('edit-overlay');}
+
+function openAddModal(){
+  addModalTag='watch';addModalCat='adhoc';
+  ['add-title','add-sub','add-text','add-bigo'].forEach(id=>document.getElementById(id).value='');
+  renderTagPicker('add');renderCatPicker('add');
+  document.getElementById('btn-add-task').style.background=TAG_META.watch.color;
+  document.getElementById('add-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('add-title').focus(),100);
+}
+
+function addTask(){
+  const title=document.getElementById('add-title').value.trim();if(!title)return;
+  const text=document.getElementById('add-text').value.trim();
+  tasks.push({id:uid(),tag:addModalTag,cat:addModalCat,title,sub:document.getElementById('add-sub').value.trim(),bigo:document.getElementById('add-bigo').value.trim(),history:text?[{date:today(),text}]:[]});
+  saveTasks();renderBoard();closeModal('add-overlay');
+}
+
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function overlayClick(e,id){if(e.target===document.getElementById(id))closeModal(id);}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal('edit-overlay');closeModal('add-overlay');}});
+
+function handleReset(){
+  if(confirm('초기 데이터로 되돌릴까요? 모든 수정사항이 사라집니다.')){
+    tasks=JSON.parse(JSON.stringify(INITIAL_TASKS));catFilter=null;saveTasks();renderFilterBar();renderBoard();
+  }
+}
+
+function exportHTML(){
+  // 현재 tasks 데이터를 HTML 파일 안에 내장해서 다운로드
+  const dataStr = JSON.stringify(tasks);
+  
+  // 현재 페이지 HTML을 가져와서 INITIAL_TASKS 부분을 최신 데이터로 교체
+  const html = document.documentElement.outerHTML;
+  const updated = html.replace(
+    /const INITIAL_TASKS=\[[\s\S]*?\];(?=\n\nlet tasks)/,
+    'const INITIAL_TASKS=' + dataStr + ';'
+  );
+  
+  const blob = new Blob([updated], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const now = new Date();
+  const stamp = `${String(now.getFullYear()).slice(2)}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  a.href = url;
+  a.download = `업무보드_${stamp}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  
+  // 토스트 메시지
+  const toast = document.getElementById('export-toast');
+  toast.style.opacity = '1';
+  setTimeout(() => { toast.style.opacity = '0'; }, 2500);
+}
+
+tasks=loadTasks();renderFilterBar();renderBoard();
+</script>
+
+
+</body></html>
